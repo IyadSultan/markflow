@@ -1,0 +1,36 @@
+/* App-chrome theme tokens. The preview iframe has its own self-contained styles
+   (see lib/previewStyles.ts); these variables only drive MarkFlow's own UI. */
+
+:root,
+:root[data-theme='light'] {
+  --bg: #ffffff;
+  --bg-elevated: #f6f8fa;
+  --fg: #1f2328;
+  --fg-muted: #59636e;
+  --border: #d1d9e0;
+  --accent: #0969da;
+  --accent-contrast: #ffffff;
+  --editor-bg: #ffffff;
+  --editor-fg: #1f2328;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #1e1e1e;
+  --bg-elevated: #252526;
+  --fg: #e6edf3;
+  --fg-muted: #9198a1;
+  --border: #3d444d;
+  --accent: #4493f8;
+  --accent-contrast: #0d1117;
+  --editor-bg: #1e1e1e;
+  --editor-fg: #e6edf3;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
