@@ -222,10 +222,15 @@ export default function App(): React.JSX.Element {
     void window.api.setPref('theme', ui.theme)
   }, [dark, ui.theme])
 
-  // Apply and persist the zoom factor (zooms chrome + preview together).
+  // Apply and persist the zoom factor. The macOS traffic-light buttons are native
+  // and don't scale with the web zoom, so counter-scale the top bar's reserved
+  // left inset to keep a constant screen-pixel gap (no overlap when zoomed out).
   useEffect(() => {
     window.api.setZoom(ui.zoomFactor)
     void window.api.setPref('zoomFactor', ui.zoomFactor)
+    const isMac = navigator.userAgent.includes('Macintosh')
+    const inset = isMac ? 72 / ui.zoomFactor : 12
+    document.documentElement.style.setProperty('--mf-titlebar-inset', `${inset}px`)
   }, [ui.zoomFactor])
 
   // Native window title with unsaved-change indicator and the parent folder as a
