@@ -195,6 +195,34 @@ export default function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Zoom: the menu accelerator handles Cmd/Ctrl+= (no Shift); also accept the
+  // Shift-produced '+' here so pressing Cmd/Ctrl and + zooms in. Plus two-finger
+  // trackpad pinch (macOS delivers it as a ctrlKey wheel event).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!(e.metaKey || e.ctrlKey)) return
+      if (e.key === '+') {
+        e.preventDefault()
+        useUiStore.getState().zoomIn()
+      } else if (e.key === '_') {
+        e.preventDefault()
+        useUiStore.getState().zoomOut()
+      }
+    }
+    const onWheel = (e: WheelEvent): void => {
+      if (!e.ctrlKey) return // normal two-finger scroll has ctrlKey === false
+      e.preventDefault()
+      const current = useUiStore.getState().zoomFactor
+      useUiStore.getState().setZoom(current - e.deltaY * 0.01)
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('wheel', onWheel)
+    }
+  }, [])
+
   // Reflect theme on the app chrome and persist the preference.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
