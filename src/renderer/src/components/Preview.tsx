@@ -38,6 +38,11 @@ addEventListener('message', function (e) {
   var el = document.getElementById(d.slug);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
+addEventListener('wheel', function (e) {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  parent.postMessage({ __mf: true, type: 'zoom', deltaY: e.deltaY }, '*');
+}, { passive: false });
 `
 
 // Fixed nonce shared with the app's CSP (see main/index.ts) so the bridge runs

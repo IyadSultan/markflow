@@ -98,8 +98,15 @@ export default function App(): React.JSX.Element {
     const onMessage = (e: MessageEvent): void => {
       const frame = document.querySelector('.preview-frame') as HTMLIFrameElement | null
       if (e.source !== frame?.contentWindow) return // only trust our preview iframe
-      const data = e.data as { __mf?: boolean; type?: string; href?: string }
-      if (!data?.__mf || data.type !== 'link' || !data.href) return
+      const data = e.data as { __mf?: boolean; type?: string; href?: string; deltaY?: number }
+      if (!data?.__mf) return
+      // Trackpad pinch over the preview, forwarded by the bridge.
+      if (data.type === 'zoom' && typeof data.deltaY === 'number') {
+        const current = useUiStore.getState().zoomFactor
+        useUiStore.getState().setZoom(current - data.deltaY * 0.01)
+        return
+      }
+      if (data.type !== 'link' || !data.href) return
       const href = data.href
       if (/^https?:\/\//i.test(href)) {
         window.api.openExternal(href)
@@ -195,32 +202,18 @@ export default function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Zoom: the menu accelerator handles Cmd/Ctrl+= (no Shift); also accept the
-  // Shift-produced '+' here so pressing Cmd/Ctrl and + zooms in. Plus two-finger
-  // trackpad pinch (macOS delivers it as a ctrlKey wheel event).
+  // Two-finger trackpad pinch (delivered as a ctrl+wheel event) zooms. Pinching
+  // over the app chrome/editor is caught here; pinching over the preview iframe
+  // is forwarded by the preview bridge (see the message handler above).
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (!(e.metaKey || e.ctrlKey)) return
-      if (e.key === '+') {
-        e.preventDefault()
-        useUiStore.getState().zoomIn()
-      } else if (e.key === '_') {
-        e.preventDefault()
-        useUiStore.getState().zoomOut()
-      }
-    }
     const onWheel = (e: WheelEvent): void => {
       if (!e.ctrlKey) return // normal two-finger scroll has ctrlKey === false
       e.preventDefault()
       const current = useUiStore.getState().zoomFactor
       useUiStore.getState().setZoom(current - e.deltaY * 0.01)
     }
-    window.addEventListener('keydown', onKey)
     window.addEventListener('wheel', onWheel, { passive: false })
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('wheel', onWheel)
-    }
+    return () => window.removeEventListener('wheel', onWheel)
   }, [])
 
   // Reflect theme on the app chrome and persist the preference.

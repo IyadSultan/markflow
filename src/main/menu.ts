@@ -103,8 +103,13 @@ export function buildMenu(getWindow: GetWindow): void {
           }
         },
         { type: 'separator' },
-        { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: () => send('zoom-in') },
+        { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => send('zoom-in') },
+        // Hidden duplicates so every "zoom in/out" key works (accelerators on
+        // hidden items still fire on macOS): '=' (no Shift) and the numeric keypad.
+        { label: 'Zoom In (=)', accelerator: 'CmdOrCtrl+=', visible: false, click: () => send('zoom-in') },
+        { label: 'Zoom In (numpad)', accelerator: 'CmdOrCtrl+numadd', visible: false, click: () => send('zoom-in') },
         { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => send('zoom-out') },
+        { label: 'Zoom Out (numpad)', accelerator: 'CmdOrCtrl+numsub', visible: false, click: () => send('zoom-out') },
         { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => send('zoom-reset') },
         { type: 'separator' },
         { role: 'toggleDevTools' }

@@ -1,5 +1,7 @@
-// Verify zoom: + / − buttons, the Cmd/Ctrl++ keyboard shortcut, and two-finger
-// trackpad pinch (dispatched as a ctrlKey wheel event).
+// Verify zoom paths that can be exercised headlessly: +/− buttons, the menu
+// command path, and the ctrl+wheel pinch handler on the app window. (The numpad
+// menu accelerators and pinch *over the preview iframe* are wired via Electron
+// menu accelerators and the iframe bridge respectively and need a hardware check.)
 import { _electron as electron } from 'playwright-core'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +15,10 @@ let failed = false
 const check = (ok, msg) => { log((ok ? 'OK  ' : 'FAIL') + ' ' + msg); if (!ok) failed = true }
 const watchdog = setTimeout(() => { console.log('  WATCHDOG'); process.exit(3) }, 45_000)
 const pct = (page) => page.evaluate(() => document.querySelector('.zoom-pct')?.textContent)
+const wheel = (page, deltaY) =>
+  page.evaluate((dy) =>
+    window.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: dy, bubbles: true, cancelable: true })),
+  deltaY)
 
 let app
 try {
@@ -27,38 +33,30 @@ try {
 
   check((await pct(page)) === '100%', 'starts at 100%')
 
-  // + button (last button in the zoom group)
   await page.evaluate(() => document.querySelector('.zoom-group button:last-child')?.click())
   await page.waitForTimeout(120)
   check((await pct(page)) === '110%', `+ button zooms in (now ${await pct(page)})`)
 
-  // − button (first button)
   await page.evaluate(() => document.querySelector('.zoom-group button:first-child')?.click())
   await page.waitForTimeout(120)
   check((await pct(page)) === '100%', `− button zooms out (now ${await pct(page)})`)
 
-  // Cmd/Ctrl + '+' keyboard (Shift-produced '+')
-  await page.evaluate(() =>
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+', metaKey: true, bubbles: true, cancelable: true }))
+  await app.evaluate(({ webContents }) =>
+    webContents.getAllWebContents()[0].send('menu:command', { command: 'zoom-in' })
   )
   await page.waitForTimeout(120)
-  check((await pct(page)) === '110%', `Cmd/Ctrl++ keyboard zooms in (now ${await pct(page)})`)
+  check((await pct(page)) === '110%', `menu accelerator command path works (now ${await pct(page)})`)
 
-  // Two-finger pinch out → ctrlKey wheel with negative deltaY → zoom in
+  // ctrl+wheel pinch over the app window
   const before = await pct(page)
-  await page.evaluate(() =>
-    window.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -40, bubbles: true, cancelable: true }))
-  )
+  await wheel(page, -40)
   await page.waitForTimeout(120)
-  const after = await pct(page)
-  check(parseInt(after) > parseInt(before), `trackpad pinch-out zooms in (${before} -> ${after})`)
+  const afterIn = await pct(page)
+  check(parseInt(afterIn) > parseInt(before), `pinch-out (ctrl+wheel) zooms in (${before} -> ${afterIn})`)
 
-  // Pinch in → positive deltaY → zoom out
-  await page.evaluate(() =>
-    window.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: 120, bubbles: true, cancelable: true }))
-  )
+  await wheel(page, 120)
   await page.waitForTimeout(120)
-  check(parseInt(await pct(page)) < parseInt(after), `trackpad pinch-in zooms out (now ${await pct(page)})`)
+  check(parseInt(await pct(page)) < parseInt(afterIn), `pinch-in (ctrl+wheel) zooms out (now ${await pct(page)})`)
 } catch (err) {
   log('ERROR: ' + (err?.stack ?? err))
   failed = true
