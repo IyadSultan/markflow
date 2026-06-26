@@ -42,17 +42,17 @@ export default function App(): React.JSX.Element {
   }, [])
 
   const exportPdf = useCallback(async () => {
-    const { content, fileName } = useDocumentStore.getState()
+    const { content, fileName, mode, language } = useDocumentStore.getState()
     const isDark = resolveDark(useUiStore.getState().theme, useUiStore.getState().systemDark)
-    const html = await buildExportHtml(content, { dark: isDark, title: fileName })
+    const html = await buildExportHtml(content, { dark: isDark, title: fileName, mode, language })
     const res = await window.api.exportPdf({ html, defaultName: fileName })
     if (!res.ok && res.error) window.alert(`PDF export failed:\n${res.error}`)
   }, [])
 
   const exportHtml = useCallback(async () => {
-    const { content, fileName } = useDocumentStore.getState()
+    const { content, fileName, mode, language } = useDocumentStore.getState()
     const isDark = resolveDark(useUiStore.getState().theme, useUiStore.getState().systemDark)
-    const html = await buildExportHtml(content, { dark: isDark, title: fileName })
+    const html = await buildExportHtml(content, { dark: isDark, title: fileName, mode, language })
     const res = await window.api.exportHtml({ html, defaultName: fileName })
     if (!res.ok && res.error) window.alert(`HTML export failed:\n${res.error}`)
   }, [])
@@ -64,6 +64,9 @@ export default function App(): React.JSX.Element {
     })
     window.api.getPref<number>('splitRatio').then((r) => {
       if (typeof r === 'number') useUiStore.getState().setSplitRatio(r)
+    })
+    window.api.getPref<number>('zoomFactor').then((z) => {
+      if (typeof z === 'number') useUiStore.getState().setZoom(z)
     })
     const offTheme = window.api.onSystemThemeUpdated((isDark) =>
       useUiStore.getState().setSystemDark(isDark)
@@ -163,6 +166,15 @@ export default function App(): React.JSX.Element {
         case 'set-theme':
           useUiStore.getState().setTheme(payload as Theme)
           break
+        case 'zoom-in':
+          useUiStore.getState().zoomIn()
+          break
+        case 'zoom-out':
+          useUiStore.getState().zoomOut()
+          break
+        case 'zoom-reset':
+          useUiStore.getState().zoomReset()
+          break
         default:
           break
       }
@@ -188,6 +200,12 @@ export default function App(): React.JSX.Element {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
     void window.api.setPref('theme', ui.theme)
   }, [dark, ui.theme])
+
+  // Apply and persist the zoom factor (zooms chrome + preview together).
+  useEffect(() => {
+    window.api.setZoom(ui.zoomFactor)
+    void window.api.setPref('zoomFactor', ui.zoomFactor)
+  }, [ui.zoomFactor])
 
   // Native window title with unsaved-change indicator and the parent folder as a
   // subtitle (PRD §7.8.3); mirror dirty/filename state to main for the close guard
@@ -250,9 +268,13 @@ export default function App(): React.JSX.Element {
               className="pane pane--editor"
               style={isSplit ? { flex: `0 0 calc(${ui.splitRatio * 100}% - 3px)` } : undefined}
             >
-              {!ui.focusMode && <Toolbar />}
+              {!ui.focusMode && doc.mode === 'markdown' && <Toolbar />}
               <div className="editor-body">
-                {ui.editorMode === 'raw' ? <RawEditor dark={dark} /> : <WysiwygEditor />}
+                {ui.editorMode === 'wysiwyg' && doc.mode === 'markdown' ? (
+                  <WysiwygEditor />
+                ) : (
+                  <RawEditor dark={dark} mode={doc.mode} fileName={doc.fileName} />
+                )}
               </div>
             </section>
           )}
@@ -266,7 +288,7 @@ export default function App(): React.JSX.Element {
           )}
           {showPreview && (
             <section className="pane pane--preview" style={isSplit ? { flex: '1 1 0' } : undefined}>
-              <Preview source={previewSource} dark={dark} />
+              <Preview source={previewSource} dark={dark} mode={doc.mode} language={doc.language} />
             </section>
           )}
         </main>

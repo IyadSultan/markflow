@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { renderMarkdown } from '../lib/markdown'
+import { renderDocument } from '../lib/markdown'
 import { renderMermaidBlocks } from '../lib/mermaidRender'
 import { previewStyles } from '../lib/previewStyles'
+import type { DocMode } from '../lib/fileType'
 
 interface PreviewProps {
   source: string
   dark: boolean
+  mode: DocMode
+  language: string | null
 }
 
 /**
@@ -67,8 +70,11 @@ function wrapDocument(body: string, dark: boolean): string {
  * DOMPurify + `html: false`, user content cannot execute. Mermaid diagrams are
  * rasterized to SVG in the app context first.
  */
-export function Preview({ source, dark }: PreviewProps): React.JSX.Element {
-  const baseHtml = useMemo(() => renderMarkdown(source), [source])
+export function Preview({ source, dark, mode, language }: PreviewProps): React.JSX.Element {
+  const baseHtml = useMemo(
+    () => renderDocument(source, { mode, language }),
+    [source, mode, language]
+  )
   const [srcDoc, setSrcDoc] = useState(() => wrapDocument(baseHtml, dark))
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { EditorView, keymap } from '@codemirror/view'
-import { EditorState, EditorSelection, Compartment } from '@codemirror/state'
+import { EditorState, EditorSelection, Compartment, type Extension } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
@@ -9,6 +9,22 @@ import { openSearchPanel } from '@codemirror/search'
 import { indentWithTab } from '@codemirror/commands'
 import { useDocumentStore } from '../store/documentStore'
 import { useEditorBridge, type HeadingLevel } from '../store/editorBridge'
+import type { DocMode } from '../lib/fileType'
+
+/** The CodeMirror markdown language with nested fenced-code highlighting. */
+function markdownExtension(): Extension {
+  return markdown({ base: markdownLanguage, codeLanguages: languages })
+}
+
+/** Resolve the editor language for the given document: markdown, or a code
+ *  language matched from the filename via @codemirror/language-data (lazy). */
+async function languageFor(mode: DocMode, fileName: string): Promise<Extension> {
+  if (mode === 'markdown') return markdownExtension()
+  const lower = fileName.toLowerCase()
+  const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : lower
+  const desc = languages.find((l) => l.extensions.includes(ext))
+  return desc ? await desc.load() : []
+}
 
 /** Wrap the selection (or insert a placeholder) with `before`/`after` markers. */
 function wrapSelection(view: EditorView, before: string, after = before): void {
@@ -59,13 +75,17 @@ const TABLE_SNIPPET = '| Column | Column |\n| ------ | ------ |\n| Cell   | Cell
 
 interface RawEditorProps {
   dark: boolean
+  mode: DocMode
+  fileName: string
 }
 
-/** Raw Markdown editor backed by CodeMirror 6 (PRD §7.2.1). */
-export function RawEditor({ dark }: RawEditorProps): React.JSX.Element {
+/** Raw editor backed by CodeMirror 6 (PRD §7.2.1). Highlights Markdown, or the
+ *  matching source language for code files (`.sql`, `.py`, …). */
+export function RawEditor({ dark, mode, fileName }: RawEditorProps): React.JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const themeComp = useRef(new Compartment())
+  const langComp = useRef(new Compartment())
   // Track the text CodeMirror last emitted so external store updates (file
   // open, mode switch) reconcile without clobbering the user's cursor.
   const lastEmitted = useRef('')
@@ -87,7 +107,7 @@ export function RawEditor({ dark }: RawEditorProps): React.JSX.Element {
             { key: 'Mod-i', run: (v) => (wrapSelection(v, '*'), true) },
             { key: 'Mod-k', run: (v) => (wrapSelection(v, '[', '](https://)'), true) }
           ]),
-          markdown({ base: markdownLanguage, codeLanguages: languages }),
+          langComp.current.of(markdownExtension()),
           EditorView.lineWrapping,
           themeComp.current.of(dark ? oneDark : []),
           EditorView.updateListener.of((u) => {
@@ -151,6 +171,17 @@ export function RawEditor({ dark }: RawEditorProps): React.JSX.Element {
       effects: themeComp.current.reconfigure(dark ? oneDark : [])
     })
   }, [dark])
+
+  // Swap the editor language when the document changes (markdown ↔ a code file).
+  useEffect(() => {
+    let cancelled = false
+    languageFor(mode, fileName).then((ext) => {
+      if (!cancelled) viewRef.current?.dispatch({ effects: langComp.current.reconfigure(ext) })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [mode, fileName])
 
   // Open CodeMirror's search panel for menu-driven Find / Find & Replace.
   useEffect(() => {

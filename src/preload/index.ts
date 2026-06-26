@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils, type IpcRendererEvent } from 'electron'
 
 export type Eol = 'lf' | 'crlf'
 
@@ -60,6 +60,9 @@ const api = {
   setRepresentedFile: (filePath: string): void =>
     ipcRenderer.send('window:setRepresentedFile', filePath),
   openExternal: (url: string): void => ipcRenderer.send('shell:openExternal', url),
+
+  // Zoom the whole renderer (chrome + preview) via webFrame.
+  setZoom: (factor: number): void => webFrame.setZoomFactor(factor),
 
   onFileOpened: (cb: (file: LoadedFile) => void): (() => void) => subscribe('file:opened', cb),
   onFileOpenError: (cb: (err: { path: string; error: string }) => void): (() => void) =>

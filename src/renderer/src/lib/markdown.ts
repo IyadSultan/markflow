@@ -71,3 +71,27 @@ export function renderMarkdown(source: string): string {
     ADD_ATTR: ['target']
   })
 }
+
+/** Render a whole source-code file as a single syntax-highlighted block. */
+export function renderCode(source: string, language: string | null): string {
+  let inner: string
+  if (language && hljs.getLanguage(language)) {
+    try {
+      inner = hljs.highlight(source, { language, ignoreIllegals: true }).value
+    } catch {
+      inner = md.utils.escapeHtml(source)
+    }
+  } else {
+    inner = md.utils.escapeHtml(source)
+  }
+  const cls = language ? ` class="language-${language}"` : ''
+  return DOMPurify.sanitize(`<pre class="hljs code-file"><code${cls}>${inner}</code></pre>`)
+}
+
+/** Render either Markdown or a code file, depending on the document mode. */
+export function renderDocument(
+  source: string,
+  opts: { mode: 'markdown' | 'code'; language: string | null }
+): string {
+  return opts.mode === 'code' ? renderCode(source, opts.language) : renderMarkdown(source)
+}

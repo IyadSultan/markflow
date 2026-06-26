@@ -1,6 +1,7 @@
-import { renderMarkdown } from './markdown'
+import { renderDocument } from './markdown'
 import { renderMermaidBlocks } from './mermaidRender'
 import { previewStyles } from './previewStyles'
+import type { DocMode } from './fileType'
 
 function escapeHtml(value: string): string {
   return value.replace(
@@ -16,9 +17,12 @@ function escapeHtml(value: string): string {
  */
 export async function buildExportHtml(
   source: string,
-  opts: { dark: boolean; title: string }
+  opts: { dark: boolean; title: string; mode?: DocMode; language?: string | null }
 ): Promise<string> {
-  const rendered = renderMarkdown(source)
+  const rendered = renderDocument(source, {
+    mode: opts.mode ?? 'markdown',
+    language: opts.language ?? null
+  })
   const body = await renderMermaidBlocks(rendered, opts.dark)
   return `<!doctype html>
 <html lang="en" data-theme="${opts.dark ? 'dark' : 'light'}">

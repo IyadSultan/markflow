@@ -43,6 +43,7 @@ export interface MarkFlowApi {
   confirmClose(): Promise<void>
   setRepresentedFile(filePath: string): void
   openExternal(url: string): void
+  setZoom(factor: number): void
   onFileOpened(cb: (file: LoadedFile) => void): () => void
   onFileOpenError(cb: (err: { path: string; error: string }) => void): () => void
   onMenuCommand(cb: (msg: MenuCommand) => void): () => void

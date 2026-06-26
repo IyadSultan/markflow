@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
 import { join } from 'node:path'
-import { watchFile, unwatchFile } from 'node:fs'
+import { watchFile, unwatchFile, existsSync, statSync } from 'node:fs'
 import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { readMarkdownFile } from './fileService'
@@ -18,26 +18,49 @@ let forceClose = false
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL']
 
-/** Find a Markdown file path among process arguments (Windows/Linux open-with). */
+/** Find an opened-file path among process arguments (Windows/Linux open-with).
+ *  Skips argv[0] (the executable) and flags; matches the first existing file. */
 function fileFromArgv(argv: string[]): string | null {
-  return argv.find((a) => /\.(md|markdown|txt)$/i.test(a)) ?? null
+  return (
+    argv.slice(1).find((a) => {
+      if (a.startsWith('-')) return false
+      try {
+        return existsSync(a) && statSync(a).isFile()
+      } catch {
+        return false
+      }
+    }) ?? null
+  )
+}
+
+/** Restore + raise + focus the window so opening a file always brings the app
+ *  to the foreground (not left in the Dock/taskbar). */
+function focusMainWindow(): void {
+  if (!mainWindow) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  if (!mainWindow.isVisible()) mainWindow.show()
+  mainWindow.focus()
+  if (process.platform === 'darwin') app.focus({ steal: true })
 }
 
 // macOS delivers the "open with" path via this event, often before `ready`.
 app.on('open-file', (event, filePath) => {
   event.preventDefault()
-  if (mainWindow) sendFileToRenderer(filePath)
-  else pendingFile = filePath
+  if (mainWindow) {
+    focusMainWindow()
+    sendFileToRenderer(filePath)
+  } else {
+    pendingFile = filePath
+  }
 })
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', (_e, argv) => {
-    const file = fileFromArgv(argv)
     if (!mainWindow) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
+    focusMainWindow()
+    const file = fileFromArgv(argv)
     if (file) sendFileToRenderer(file)
   })
 
@@ -127,6 +150,7 @@ function createWindow(): void {
     mainWindow?.show()
     mainWindow?.webContents.send('theme:system-updated', nativeTheme.shouldUseDarkColors)
     if (pendingFile) {
+      focusMainWindow()
       sendFileToRenderer(pendingFile)
       pendingFile = null
     }

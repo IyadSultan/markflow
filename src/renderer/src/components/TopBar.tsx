@@ -19,6 +19,10 @@ export function TopBar({ onOpen, onExportPdf }: TopBarProps): React.JSX.Element 
   const theme = useUiStore((s) => s.theme)
   const systemDark = useUiStore((s) => s.systemDark)
   const setTheme = useUiStore((s) => s.setTheme)
+  const zoomFactor = useUiStore((s) => s.zoomFactor)
+  const zoomIn = useUiStore((s) => s.zoomIn)
+  const zoomOut = useUiStore((s) => s.zoomOut)
+  const zoomReset = useUiStore((s) => s.zoomReset)
   const fileName = useDocumentStore((s) => s.fileName)
   const isDirty = useDocumentStore((s) => s.isDirty)
 
@@ -51,6 +55,21 @@ export function TopBar({ onOpen, onExportPdf }: TopBarProps): React.JSX.Element 
           {fileName}
           {isDirty ? ' •' : ''}
         </span>
+        <div className="zoom-group" role="group" aria-label="Zoom">
+          <button className="btn btn--icon" onClick={zoomOut} title="Zoom out (Cmd/Ctrl+−)">
+            −
+          </button>
+          <button
+            className="btn zoom-pct"
+            onClick={zoomReset}
+            title="Reset zoom (Cmd/Ctrl+0)"
+          >
+            {Math.round(zoomFactor * 100)}%
+          </button>
+          <button className="btn btn--icon" onClick={zoomIn} title="Zoom in (Cmd/Ctrl+=)">
+            +
+          </button>
+        </div>
         <button className="btn" onClick={onExportPdf} title="Export as PDF (Cmd/Ctrl+Shift+P)">
           PDF
         </button>

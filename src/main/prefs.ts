@@ -17,6 +17,7 @@ export interface Preferences {
   previewFontSize: number
   pdfPageSize: PageSize
   splitRatio: number
+  zoomFactor: number
 }
 
 const defaults: Preferences = {
@@ -25,7 +26,8 @@ const defaults: Preferences = {
   recentFiles: [],
   previewFontSize: 15,
   pdfPageSize: 'A4',
-  splitRatio: 0.5
+  splitRatio: 0.5,
+  zoomFactor: 1
 }
 
 const store = new Store<Preferences>({ defaults })

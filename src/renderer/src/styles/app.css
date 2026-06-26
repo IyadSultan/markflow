@@ -85,6 +85,20 @@ body {
   line-height: 1;
 }
 
+.zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+.zoom-pct {
+  min-width: 46px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
 .seg {
   appearance: none;
   border: 1px solid var(--border);

@@ -9,6 +9,11 @@ type GetWindow = () => BrowserWindow | null
 
 const MARKDOWN_EXT = /\.(md|markdown|txt)$/i
 
+/** Replace a filename's extension (e.g. notes.sql → notes.pdf). */
+function swapExt(name: string, ext: string): string {
+  return `${name.replace(/\.[^.]+$/, '')}.${ext}`
+}
+
 interface SaveArgs {
   path: string | null
   content: string
@@ -87,14 +92,14 @@ export function registerIpc(
   )
 
   ipcMain.handle('export:pdf', (_e, args: ExportArgs): Promise<ExportResult> => {
-    return exportPdf(getWindow(), args.html, args.defaultName.replace(/\.(md|markdown|txt)$/i, '.pdf'), getPref('pdfPageSize'))
+    return exportPdf(getWindow(), args.html, swapExt(args.defaultName, 'pdf'), getPref('pdfPageSize'))
   })
 
   ipcMain.handle('export:html', async (_e, args: ExportArgs): Promise<ExportResult> => {
     const win = getWindow()
     const opts = {
       title: 'Export as HTML',
-      defaultPath: args.defaultName.replace(/\.(md|markdown|txt)$/i, '.html'),
+      defaultPath: swapExt(args.defaultName, 'html'),
       filters: [{ name: 'HTML', extensions: ['html'] }]
     }
     const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
@@ -117,6 +122,18 @@ export function registerIpc(
 function openDialogOpts() {
   return {
     properties: ['openFile' as const],
-    filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }]
+    filters: [
+      { name: 'Markdown & Text', extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt'] },
+      {
+        name: 'Code',
+        extensions: [
+          'sql', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'json', 'py', 'rb', 'php', 'go',
+          'rs', 'java', 'kt', 'swift', 'c', 'h', 'cpp', 'cc', 'hpp', 'cs', 'sh', 'bash',
+          'css', 'scss', 'less', 'html', 'xml', 'yaml', 'yml', 'toml', 'ini', 'r', 'lua',
+          'pl', 'dart', 'scala', 'diff', 'graphql'
+        ]
+      },
+      { name: 'All Files', extensions: ['*'] }
+    ]
   }
 }
